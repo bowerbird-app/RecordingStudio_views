@@ -43,6 +43,11 @@ class ViewsAdminTest < ActiveSupport::TestCase
     assert_equal 2, screen.inline_filter_count
     filter_keys = screen.filters_value.map(&:key)
     assert_equal %i[date_range group_by], filter_keys.first(2)
+    date_range = screen.filters_value.find { |entry| entry.key == :date_range }
+    assert_equal :last_4_weeks, date_range.options[:default]
+    range = date_range.normalize({})
+    assert_equal :last_4_weeks, range.preset_key
+    assert_equal 27, (range.end_date - range.start_date).to_i
     assert_includes filter_keys, :root
     assert_includes filter_keys, :resource_type
     assert_includes filter_keys, :visit_kind
@@ -234,17 +239,12 @@ class ViewsAdminTest < ActiveSupport::TestCase
                 arrived_at: Time.utc(today.year, today.month, today.day, 12))
     insert_view(occurred_at: Time.utc(today.year, today.month, today.day, 15),
                 arrived_at: Time.utc(today.year, today.month, today.day, 15))
-    series = RecordingStudioViews::Admin::Queries.screen_page_views_series(
-      RecordingStudioViews::Admin::Queries.view_logs,
-      bucket: :day,
-      start_date: older,
-      end_date: today
-    )
-    points = series.first.fetch(:data).index_by { |point| point.fetch(:x) }
+    points = chart_points(start_date: older, end_date: today)
 
-    assert_equal({ x: older, y: 1 }, points.fetch(older))
-    assert_equal({ x: older + 1, y: 0 }, points.fetch(older + 1))
-    assert_equal({ x: today, y: 2 }, points.fetch(today))
+    assert_equal 1, points.fetch(older).fetch(:y)
+    assert_equal 0, points.fetch(older + 1).fetch(:y)
+    assert_equal 2, points.fetch(today).fetch(:y)
+    assert_kind_of String, points.fetch(today).fetch(:x)
   end
 
   test "screen chart sums summaries for aggregated days and raw rows for today" do
@@ -271,15 +271,8 @@ class ViewsAdminTest < ActiveSupport::TestCase
     )
     insert_summary(day: older, root_recording_id: studio.id, page_key: "docs.home", views: 4)
 
-    series = RecordingStudioViews::Admin::Queries.screen_page_views_series(
-      RecordingStudioViews::Admin::Queries.view_logs,
-      bucket: :day,
-      start_date: older,
-      end_date: today
-    )
-    points = series.first.fetch(:data).index_by { |point| point.fetch(:x) }
+    points = chart_points(start_date: older, end_date: today)
 
-    assert_equal "Page views", series.first.fetch(:name)
     assert_equal 4, points.fetch(older).fetch(:y)
     assert_equal 0, points.fetch(older + 1).fetch(:y)
     assert_equal 2, points.fetch(today).fetch(:y)
@@ -449,16 +442,29 @@ class ViewsAdminTest < ActiveSupport::TestCase
       arrived_at: Time.utc(today.year, today.month, today.day, 12)
     )
 
-    series = RecordingStudioViews::Admin::Queries.screen_page_views_series(
-      RecordingStudioViews::Admin::Queries.view_logs,
-      bucket: :week,
-      start_date: week_start,
-      end_date: today
-    )
-    points = series.first.fetch(:data).index_by { |point| point.fetch(:x) }
+    points = chart_points(bucket: :week, start_date: week_start, end_date: today)
 
     assert_equal 7, points.fetch(week_start).fetch(:y)
     assert_equal 1, points.fetch(today.beginning_of_week).fetch(:y)
+  end
+
+  test "screen chart labels follow the group-by bucket across a year change" do
+    current_year = Time.zone.now.year
+    year_end = Date.new(current_year, 12, 31)
+    next_day = Date.new(current_year + 1, 1, 1)
+    queries = RecordingStudioViews::Admin::Queries
+    day_points = chart_points(start_date: year_end, end_date: next_day)
+
+    assert_equal "#{current_year + 1}", day_points.fetch(next_day).fetch(:x).split.last
+    refute_includes day_points.fetch(year_end).fetch(:x), current_year.to_s
+
+    month_start = Date.new(current_year, 11, 1)
+    month_end = Date.new(current_year + 1, 1, 15)
+    month_points = chart_points(bucket: :month, start_date: month_start, end_date: month_end)
+    month_starts = queries.each_bucket_start(month_start, month_end, :month)
+
+    assert_equal month_starts, month_points.keys
+    assert_includes month_points.fetch(Date.new(current_year + 1, 1, 1)).fetch(:x), (current_year + 1).to_s
   end
 
   test "raw table values include ip user agent device and geo" do
@@ -646,14 +652,20 @@ class ViewsAdminTest < ActiveSupport::TestCase
   end
 
   def chart_points(filters: {}, bucket: :day, start_date:, end_date:)
-    series = RecordingStudioViews::Admin::Queries.screen_page_views_series(
-      RecordingStudioViews::Admin::Queries.view_logs,
+    queries = RecordingStudioViews::Admin::Queries
+    series = queries.screen_page_views_series(
+      queries.view_logs,
       filters: filters,
       bucket: bucket,
       start_date: start_date,
       end_date: end_date
     )
-    series.first.fetch(:data).index_by { |point| point.fetch(:x) }
+    starts = queries.each_bucket_start(start_date, end_date, bucket)
+    data = series.first.fetch(:data)
+
+    assert_equal "Page views", series.first.fetch(:name)
+    assert_equal RecordingStudioAdmin::DateAxisLabels.call(starts, bucket: bucket), data.map { |point| point.fetch(:x) }
+    starts.zip(data).to_h
   end
 
   def insert_view(attributes = {})

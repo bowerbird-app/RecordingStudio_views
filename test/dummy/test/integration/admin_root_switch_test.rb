@@ -120,6 +120,8 @@ class AdminRootSwitchTest < ActionDispatch::IntegrationTest
     assert_includes response.body,
                     'data-recording-studio-admin--screen-filters-inline-filter-names-value="[&quot;start_date&quot;,&quot;end_date&quot;,&quot;date_range_preset&quot;,&quot;group_by&quot;]"'
     assert_includes response.body, "flat-pack--modal"
+    assert_includes response.body, 'value="Last 4 weeks"'
+    assert_includes response.body, 'value="last_4_weeks"'
   end
 
   private
