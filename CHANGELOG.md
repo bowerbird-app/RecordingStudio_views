@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The Page views date range defaults to FlatPack's `:last_4_weeks` preset.
 - The Page views screen chart labels each point with `RecordingStudioAdmin::DateAxisLabels` for the selected day, week, or month bucket. A day in the current year reads `Nov 3`. The year is included when it differs.
+- Root and dummy lockfiles bump `puma` to `8.1.3`. Dummy also bumps `net-ssh` to `7.3.10` and `brakeman` to `8.1.1` so Bundler Audit and Brakeman stay clean.
+- Development Ruby pin is `3.3.14` (CVE-2026-132825). Gemspec floor stays `>= 3.3.0`.
 
 ### Upgrade notes
 - See [UPGRADING.md](UPGRADING.md). Hosts that mount Admin need `recording_studio_admin` 2.11.0 or later for `DateAxisLabels`. This release has no Views migration.
