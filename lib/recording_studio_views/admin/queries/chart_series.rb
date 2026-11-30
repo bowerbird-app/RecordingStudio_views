@@ -19,10 +19,13 @@ module RecordingStudioViews
             actor: options[:actor],
             access_recording: options[:access_recording]
           )
-          data = each_bucket_start(range_start, range_end, bucket).map do |start|
-            { x: start, y: counts[start].to_i }
-          end
-          [{ name: "Page views", data: data }]
+          [{ name: "Page views", data: labeled_bucket_points(range_start, range_end, bucket, counts) }]
+        end
+
+        def labeled_bucket_points(range_start, range_end, bucket, counts)
+          starts = each_bucket_start(range_start, range_end, bucket)
+          labels = RecordingStudioAdmin::DateAxisLabels.call(starts, bucket: bucket)
+          starts.zip(labels).map { |start, label| { x: label, y: counts[start].to_i } }
         end
 
         def normalize_chart_bucket(bucket)

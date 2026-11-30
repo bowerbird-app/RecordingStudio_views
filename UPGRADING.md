@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.16.0
+
+The Page views screen date range defaults to FlatPack's `:last_4_weeks` preset. The closed field reads "Last 4 weeks". That window is the same 27-day lookback FlatPack and Admin already use for the preset.
+
+The screen chart no longer plots `Date` values on `x`. Each point uses `RecordingStudioAdmin::DateAxisLabels.call` for the selected group-by bucket (`day`, `week`, or `month`). A day in the current year reads `Nov 3`. The year is included when it differs from the current year or from the previous point. Week axis labels use the same day style. Month labels keep the year on the first point, on January, and when the year changes.
+
+Hosts that mount Admin need `recording_studio_admin` 2.11.0 or later, which is where `DateAxisLabels` shipped. The hub chart still passes UTC dates and hides its axis labels. This release has no Views migration.
+
 ## 0.15.0
 
 Development and dummy GitHub pins: core `v7.8.0` (`~> 7.8`), FlatPack `v0.2.0` (`~> 0.2`), Logs `v0.9.0` (`~> 0.9`), Metrics `v0.10.0` (`~> 0.10`). Dummy also pins Accessible `v0.58.0` (`~> 0.58`), Trashable `v1.3.0` (`~> 1.3`), Root Switchable `v0.17.0` (`~> 0.17`), and Cache `v0.8.0` (`~> 0.8`). Admin is `v2.19.1` (`~> 2.19`; re-pin from `v2.19.0`). Gemspec floors are unchanged. This release has no Views migration.

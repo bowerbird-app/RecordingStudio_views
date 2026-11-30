@@ -69,7 +69,7 @@ module RecordingStudioViews
       query { |context| Queries.view_logs(actor: context.current_actor, access_recording: context.access_recording) }
 
       filter_presentation :modal, inline_count: 2
-      filter :date_range, field: :occurred_at, default: :last_30_days
+      filter :date_range, field: :occurred_at, default: :last_4_weeks
       filter :group_by, values: %i[day week month], default: :day
       filter :root, options: ROOT_FILTER_OPTIONS, apply: ROOT_FILTER
       filter :resource_type, options: RESOURCE_TYPE_FILTER_OPTIONS, apply: RESOURCE_TYPE_FILTER

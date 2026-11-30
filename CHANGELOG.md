@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-30
+
+### Changed
+- The Page views date range defaults to FlatPack's `:last_4_weeks` preset.
+- The Page views screen chart labels each point with `RecordingStudioAdmin::DateAxisLabels` for the selected day, week, or month bucket. A day in the current year reads `Nov 3`. The year is included when it differs.
+
+### Upgrade notes
+- See [UPGRADING.md](UPGRADING.md). Hosts that mount Admin need `recording_studio_admin` 2.11.0 or later for `DateAxisLabels`. This release has no Views migration.
+
 ## [0.15.1] - 2026-11-19
 
 ### Security
