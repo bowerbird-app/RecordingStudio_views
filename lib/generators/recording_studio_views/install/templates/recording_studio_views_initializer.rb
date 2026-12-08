@@ -53,6 +53,7 @@ RecordingStudioViews.configure do |config|
 end
 
 # Host schedules these jobs. Views does not start a cron runner.
+# Accepted collector posts enqueue RecordingStudioViews::WriteViewJob on the default queue.
 # RecordingStudioLogs::DailyAggregationJob
 # RecordingStudioLogs::ReconciliationJob
 # RecordingStudioLogs::RetentionCleanupJob

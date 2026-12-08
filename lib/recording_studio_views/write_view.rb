@@ -8,12 +8,14 @@ module RecordingStudioViews
     ).freeze
 
     def initialize(event_id:, context:, path:, actor: nil, visitor_token_digest: nil, ip: nil, user_agent: nil,
-                   captured: {})
+                   captured: {}, actor_identity: nil, occurred_at: nil)
       @event_id = event_id
       @context = context
       @path = path
       @actor = actor
       @visitor_token_digest = visitor_token_digest
+      @actor_identity = actor_identity&.to_h&.symbolize_keys
+      @occurred_at = occurred_at
       @captured = captured.to_h.symbolize_keys
       @captured[:ip] = ip unless ip.nil?
       @captured[:user_agent] = user_agent unless user_agent.nil?
@@ -65,7 +67,7 @@ module RecordingStudioViews
     end
 
     def view_attributes
-      occurred_at = Time.current.utc
+      occurred_at = accepted_at
       {
         id: @event_id,
         occurred_at: occurred_at,
@@ -128,15 +130,32 @@ module RecordingStudioViews
     end
 
     def actor_type
+      return explicit_identity(:type, Configuration::ACTOR_TYPE_LIMIT) if @actor_identity
       return if @actor.nil?
 
       @actor.class.name.to_s[0, Configuration::ACTOR_TYPE_LIMIT]
     end
 
     def actor_id
+      return explicit_identity(:id, 64) if @actor_identity
       return if @actor.nil? || !@actor.respond_to?(:id)
 
       @actor.id.to_s[0, 64]
+    end
+
+    def explicit_identity(key, limit)
+      value = @actor_identity[key]
+      return if value.blank?
+
+      value.to_s[0, limit]
+    end
+
+    def accepted_at
+      raw = @occurred_at
+      return Time.current.utc if raw.blank?
+      return raw.utc if raw.respond_to?(:utc)
+
+      Time.iso8601(raw.to_s).utc
     end
   end
 end

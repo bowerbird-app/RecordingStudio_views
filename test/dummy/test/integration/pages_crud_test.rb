@@ -163,6 +163,7 @@ class PagesCrudTest < ActionDispatch::IntegrationTest
     session.instance_variable_set(:@app, Rails.application)
     session.instance_variable_set(:@controller, nil)
     session.instance_variable_set(:@url_options, nil)
+    perform_enqueued_jobs(only: RecordingStudioViews::WriteViewJob)
   end
 
   def csrf_token
