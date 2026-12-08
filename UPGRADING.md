@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.17.0
+
+`POST /recording_studio_views/views` validates the beacon and returns 204. It does not insert the view. `RecordingStudioViews::WriteViewJob` calls `WriteView` on Active Job queue `default`.
+
+Run Sidekiq as the Active Job adapter and include `default` in the Sidekiq queue list. `ReceiptCleanupJob` already uses that queue. Views does not add the Sidekiq gem and does not start a worker. There is no Views migration.
+
+`occurred_at` is the time the request accepted the beacon. `arrived_at` is when the job inserts the row. A storage failure raises `WriteViewJob::StorageFailure`. Active Job retries that error up to 5 times with polynomial backoff, including on hosts that set Sidekiq `retry` to 0. The receipt and the view insert commit together, so a failed attempt leaves no claim. Running the job again for the same event id and target stores one row. A second job that reuses the event id for a different target stores nothing, and the POST still returns 204.
+
+Rails forgery protection is skipped on `IngestionsController#create` only. `ApplicationController` still calls `protect_from_forgery with: :exception`. The collector may send an empty `X-CSRF-Token` when the page has no csrf meta tag. The action still requires JSON, a same-origin `Origin` or `Referer`, the signed expiring page token, and the existing rate limits. When `Sec-Fetch-Site` is present it must be `same-origin`.
+
+Excluded beacons (consent, bots, ownership, policy) still return 204 and enqueue nothing. A cross-origin post, a bad or expired page token, and a non-JSON post still return 403 and enqueue nothing. Rate limits still return 429.
+
+`IngestView` returns the write payload after validation. It does not insert.
+
 ## 0.16.0
 
 The Page views screen date range defaults to FlatPack's `:last_4_weeks` preset. The closed field reads "Last 4 weeks". That window is the same 27-day lookback FlatPack and Admin already use for the preset.

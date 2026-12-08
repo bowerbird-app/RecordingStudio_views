@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-08
+
+### Changed
+- `IngestionsController#create` validates the beacon, enqueues `RecordingStudioViews::WriteViewJob` on the `default` queue, and returns 204. The job calls `WriteView`. `occurred_at` is the time the request accepted the beacon. A retry of the same event id stores one row. A conflicting event id keeps the first row.
+- Rails forgery protection is skipped on `IngestionsController#create` only. A guest page cached without a csrf meta tag can record a view. JSON, same-origin `Origin` or `Referer`, the signed expiring page token, and the rate limit stay. When `Sec-Fetch-Site` is present it must be `same-origin`.
+
+### Upgrade notes
+- See [UPGRADING.md](UPGRADING.md). The host Sidekiq process must run the `default` queue. This release has no Views migration.
+
 ## [0.16.0] - 2026-11-30
 
 ### Changed

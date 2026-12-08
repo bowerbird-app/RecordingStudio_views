@@ -5,7 +5,7 @@ require "test_helper"
 class IngestViewTest < Minitest::Test
   FakeRequest = Struct.new(
     :request_method, :media_type, :content_length, :origin, :referer, :host, :port, :path, :user_agent,
-    :remote_ip,
+    :remote_ip, :sec_fetch_site,
     keyword_init: true
   ) do
     def post?
@@ -17,6 +17,7 @@ class IngestViewTest < Minitest::Test
       when "HTTP_ORIGIN" then origin
       when "HTTP_REFERER" then referer
       when "HTTP_USER_AGENT" then user_agent
+      when "HTTP_SEC_FETCH_SITE" then sec_fetch_site
       end
     end
   end
@@ -58,6 +59,30 @@ class IngestViewTest < Minitest::Test
     )
     assert result.failure?
     assert_includes result.errors, :content_type
+  end
+
+  def test_sec_fetch_site_must_be_same_origin_when_present
+    event_id = "11111111-1111-1111-1111-111111111111"
+    cross_site = RecordingStudioViews::IngestView.call(
+      request: request(sec_fetch_site: "cross-site"),
+      params: { event_id: event_id }
+    )
+    assert cross_site.failure?
+    assert_includes cross_site.errors, :fetch_site
+
+    same_site = RecordingStudioViews::IngestView.call(
+      request: request(sec_fetch_site: "same-site"),
+      params: { event_id: event_id }
+    )
+    assert same_site.failure?
+    assert_includes same_site.errors, :fetch_site
+
+    allowed = RecordingStudioViews::IngestView.call(
+      request: request(sec_fetch_site: "same-origin"),
+      params: { event_id: "not-a-uuid" }
+    )
+    assert allowed.failure?
+    assert_includes allowed.errors, :invalid_event
   end
 
   def test_rejects_oversized_payload_and_cross_origin
@@ -250,7 +275,6 @@ class IngestViewTest < Minitest::Test
   end
 
   def capture_write_view(**request_overrides)
-    captured = nil
     site = RecordingStudioViews::PageContext.new(
       kind: :site,
       recording_id: nil,
@@ -259,14 +283,16 @@ class IngestViewTest < Minitest::Test
       page_key: "site.about",
       version: 1
     )
-    writer = lambda do |*_args, **kwargs|
-      captured = kwargs
+    called = false
+    writer = lambda do |**|
+      called = true
       Success.new(success?: true)
     end
+    result = nil
     RecordingStudioViews::ContextToken.stub :read, site do
       RecordingStudioViews::WriteView.stub :call, writer do
         extra_params = request_overrides.delete(:params)
-        RecordingStudioViews::IngestView.call(
+        result = RecordingStudioViews::IngestView.call(
           request: request(**request_overrides),
           params: extra_params || {
             event_id: "11111111-1111-1111-1111-111111111111",
@@ -276,7 +302,8 @@ class IngestViewTest < Minitest::Test
         )
       end
     end
-    captured
+    refute called
+    result.value[:write]
   end
 
   def request(**overrides)

@@ -66,8 +66,12 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
       context,
       event_id: ipv4_id,
       user_agent: "Mozilla/5.0 #{'X' * 2_000}",
-      extra_headers: { "REMOTE_ADDR" => "1.2.3.4" }
+      extra_headers: { "REMOTE_ADDR" => "1.2.3.4" },
+      drain: false
     )
+    refute_includes enqueued_jobs.to_s, "1.2.3.4"
+    assert_includes enqueued_jobs.to_s, "1.2.3.0"
+    perform_enqueued_jobs(only: RecordingStudioViews::WriteViewJob)
     ipv4 = RecordingStudioViews::ViewLog.find(ipv4_id)
     assert_equal "1.2.3.0", ipv4.ip
     assert_equal RecordingStudioViews::Configuration::USER_AGENT_LIMIT, ipv4.user_agent.length
@@ -95,8 +99,11 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
       page_context,
       event_id: event_id,
       user_agent: "TestAgent/1.0",
-      extra_headers: { "REMOTE_ADDR" => "9.8.7.6" }
+      extra_headers: { "REMOTE_ADDR" => "9.8.7.6" },
+      drain: false
     )
+    refute_includes enqueued_jobs.to_s, "9.8.7.6"
+    perform_enqueued_jobs(only: RecordingStudioViews::WriteViewJob)
     view = RecordingStudioViews::ViewLog.find(event_id)
     assert_equal false, RecordingStudioViews.configuration.store_ip
     assert_nil view.ip
@@ -353,7 +360,7 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "conflicting event id reuse is rejected" do
+  test "conflicting event id reuse keeps the first view" do
     sign_in @user
     get page_path(@page)
     context = page_context
@@ -364,9 +371,12 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
     assert_response :success
     other = page_context
     assert other["dispatch"]
+    first_path = RecordingStudioViews::ViewLog.find(event_id).path
     post_ingest(other, event_id: event_id)
-    assert_response :conflict
+    assert_response :no_content
     assert_equal 1, RecordingStudioViews::ViewLog.where(id: event_id).count
+    assert_equal 1, RecordingStudioViews::ViewReceipt.where(id: event_id).count
+    assert_equal first_path, RecordingStudioViews::ViewLog.find(event_id).path
   end
 
   test "site pages are recorded only when enabled" do
@@ -552,27 +562,107 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
     RecordingStudioViews.configuration.rate_limit_store = previous
   end
 
-  test "csrf failure on the collector returns 403 and instruments csrf" do
-    sign_in @user
-    get page_path(@page)
+  test "guest collector post with an empty csrf token returns 204 and enqueues the write" do
+    get root_path
+    assert_response :success
+    context = page_context
+    assert context["dispatch"]
+    assert context["token"].present?
+    event_id = SecureRandom.uuid
+    events = []
+    subscriber = subscribe_ingestion(events)
+
+    with_forgery_protection do
+      assert_enqueued_with(job: RecordingStudioViews::WriteViewJob, queue: "default") do
+        post_collector(token: context["token"], event_id: event_id, path: "/")
+      end
+      assert_response :no_content
+      assert_equal 0, RecordingStudioViews::ViewLog.count
+      assert_equal 0, RecordingStudioViews::ViewReceipt.count
+      refute events.any? { |event| event.payload[:reason] == "csrf" }
+
+      perform_enqueued_jobs(only: RecordingStudioViews::WriteViewJob)
+      view = RecordingStudioViews::ViewLog.find(event_id)
+      assert_nil view.actor_id
+      assert_nil view.actor_type
+      assert_equal "site.home", view.page_key
+    end
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+  end
+
+  test "cross origin collector post returns 403 and enqueues nothing" do
+    get root_path
     context = page_context
     events = []
-    subscriber = ActiveSupport::Notifications.subscribe(RecordingStudioViews::Instrumentation::EVENT) do |*args|
-      events << ActiveSupport::Notifications::Event.new(*args)
+    subscriber = subscribe_ingestion(events)
+
+    with_forgery_protection do
+      assert_no_enqueued_jobs only: RecordingStudioViews::WriteViewJob do
+        post_collector(token: context["token"], headers: { "HTTP_ORIGIN" => "https://evil.example" })
+      end
+      assert_response :forbidden
+      assert_equal 0, RecordingStudioViews::ViewLog.count
+      assert events.any? { |event| event.payload[:reason] == "origin" }
+      refute events.any? { |event| event.payload[:reason] == "csrf" }
     end
-    previous = RecordingStudioViews::ApplicationController.allow_forgery_protection
-    RecordingStudioViews::ApplicationController.allow_forgery_protection = true
-    post "/recording_studio_views/views",
-         params: { event_id: SecureRandom.uuid, token: context["token"], path: page_path(@page) },
-         as: :json,
-         headers: ingest_headers.merge("HTTP_X_CSRF_TOKEN" => "forged-token")
-    restore_main_app
-    assert_response :forbidden
-    assert_equal 0, RecordingStudioViews::ViewLog.count
-    assert_equal 0, RecordingStudioViews::ViewReceipt.count
-    assert events.any? { |event| event.payload[:reason] == "csrf" }
   ensure
-    RecordingStudioViews::ApplicationController.allow_forgery_protection = previous
+    ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+  end
+
+  test "sec fetch site other than same-origin returns 403 and enqueues nothing" do
+    get root_path
+    context = page_context
+    events = []
+    subscriber = subscribe_ingestion(events)
+
+    with_forgery_protection do
+      assert_no_enqueued_jobs only: RecordingStudioViews::WriteViewJob do
+        post_collector(token: context["token"], headers: { "HTTP_SEC_FETCH_SITE" => "cross-site" })
+      end
+      assert_response :forbidden
+      assert_equal 0, RecordingStudioViews::ViewLog.count
+      assert events.any? { |event| event.payload[:reason] == "fetch_site" }
+    end
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+  end
+
+  test "bad or expired page tokens and non-json posts are rejected" do
+    get root_path
+    context = page_context
+    events = []
+    subscriber = subscribe_ingestion(events)
+
+    with_forgery_protection do
+      assert_no_enqueued_jobs only: RecordingStudioViews::WriteViewJob do
+        post_ingest({ "token" => "not-a-token" }, event_id: SecureRandom.uuid, drain: false)
+      end
+      assert_response :forbidden
+      assert events.any? { |event| event.payload[:reason] == "invalid_token" }
+
+      events.clear
+      travel 3.hours do
+        assert_no_enqueued_jobs only: RecordingStudioViews::WriteViewJob do
+          post_ingest(context, event_id: SecureRandom.uuid, drain: false)
+        end
+        assert_response :forbidden
+      end
+      assert events.any? { |event| event.payload[:reason] == "invalid_token" }
+
+      events.clear
+      assert_no_enqueued_jobs only: RecordingStudioViews::WriteViewJob do
+        post "/recording_studio_views/views",
+             params: { event_id: SecureRandom.uuid, token: context["token"], path: "/" }.to_json,
+             headers: { "CONTENT_TYPE" => "text/plain", "HTTP_ORIGIN" => origin_url, "HTTP_X_CSRF_TOKEN" => "" }
+      end
+      restore_main_app
+      assert_response :forbidden
+      assert events.any? { |event| event.payload[:reason] == "content_type" }
+      assert_equal 0, RecordingStudioViews::ViewLog.count
+      assert_equal 0, RecordingStudioViews::ViewReceipt.count
+    end
+  ensure
     ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
   end
 
@@ -670,13 +760,43 @@ class ViewTrackingTest < ActionDispatch::IntegrationTest
     RecordingStudioViews::ViewLog.find_by(id: event_id)
   end
 
-  def post_ingest(context, event_id:, user_agent: "Mozilla/5.0 Chrome/120.0", extra_headers: {}, extra_params: {})
+  def post_ingest(context, event_id:, user_agent: "Mozilla/5.0 Chrome/120.0", extra_headers: {}, extra_params: {},
+                  drain: true)
     post "/recording_studio_views/views",
          params: { event_id: event_id, token: context["token"], path: context_path }.merge(extra_params),
          as: :json,
          headers: ingest_headers.merge("HTTP_USER_AGENT" => user_agent).merge(extra_headers)
   ensure
     restore_main_app
+    perform_enqueued_jobs(only: RecordingStudioViews::WriteViewJob) if drain
+  end
+
+  def post_collector(token:, event_id: SecureRandom.uuid, path: "/", headers: {})
+    post "/recording_studio_views/views",
+         params: { event_id: event_id, token: token, path: path },
+         as: :json,
+         headers: {
+           "CONTENT_TYPE" => "application/json",
+           "HTTP_ORIGIN" => origin_url,
+           "HTTP_SEC_FETCH_SITE" => "same-origin",
+           "HTTP_X_CSRF_TOKEN" => ""
+         }.merge(headers)
+  ensure
+    restore_main_app
+  end
+
+  def subscribe_ingestion(events)
+    ActiveSupport::Notifications.subscribe(RecordingStudioViews::Instrumentation::EVENT) do |*args|
+      events << ActiveSupport::Notifications::Event.new(*args)
+    end
+  end
+
+  def with_forgery_protection
+    previous = RecordingStudioViews::ApplicationController.allow_forgery_protection
+    RecordingStudioViews::ApplicationController.allow_forgery_protection = true
+    yield
+  ensure
+    RecordingStudioViews::ApplicationController.allow_forgery_protection = previous
   end
 
   def restore_main_app

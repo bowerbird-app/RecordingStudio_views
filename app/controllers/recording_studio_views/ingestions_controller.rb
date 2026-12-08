@@ -4,6 +4,9 @@ require "digest"
 
 module RecordingStudioViews
   class IngestionsController < ApplicationController
+    # Guest HTML is cached without a csrf meta tag. The beacon gates below still run.
+    skip_forgery_protection only: :create
+
     RATE_LIMIT_STORE = RateLimitStore.new
     VISITOR_RATE_LIMIT = RateLimitCeiling.new(:visitor_rate_limit)
     VISITOR_ROOT_RATE_LIMIT = RateLimitCeiling.new(:visitor_root_rate_limit)
@@ -34,10 +37,20 @@ module RecordingStudioViews
         visitor_token_digest: resolved_visitor_digest,
         controller: self
       )
+      enqueue_write(result)
       head status_for(result)
     end
 
     private
+
+    def enqueue_write(result)
+      return unless result.success?
+
+      write = result.value[:write]
+      return if write.nil?
+
+      WriteViewJob.perform_later(WriteViewJob.payload_for(write))
+    end
 
     def ingest_params
       params.permit(:event_id, :token, :path, *Configuration::UTM_KEYS)

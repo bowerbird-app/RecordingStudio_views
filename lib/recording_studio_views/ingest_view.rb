@@ -34,14 +34,18 @@ module RecordingStudioViews
     private
 
     def write_view(context)
-      WriteView.call(
+      success({ status: :accepted, write: accepted_write(context) })
+    end
+
+    def accepted_write(context)
+      {
         event_id: event_id,
         context: context,
         path: ingest_path,
         actor: @actor,
         visitor_token_digest: @visitor_token_digest,
         captured: RequestCapture.call(@request).merge(UtmCapture.call(@params))
-      )
+      }
     end
 
     def ingest_path
@@ -49,40 +53,8 @@ module RecordingStudioViews
     end
 
     def request_gate
-      return rejected(:method) unless @request.post?
-      return rejected(:content_type) unless json_content?
-      return rejected(:payload_size) if oversized?
-      return rejected(:origin) unless same_origin?
-
-      nil
-    end
-
-    def json_content?
-      content_type = @request.media_type.to_s
-      content_type == "application/json" || content_type.end_with?("+json")
-    end
-
-    def oversized?
-      length = @request.content_length.to_i
-      length > Configuration::MAX_PAYLOAD_BYTES
-    end
-
-    def same_origin?
-      origin = @request.get_header("HTTP_ORIGIN").presence || @request.get_header("HTTP_REFERER")
-      return false if origin.blank?
-
-      uri = URI.parse(origin)
-      uri.host == @request.host && normalized_port(uri) == normalized_request_port
-    rescue URI::InvalidURIError
-      false
-    end
-
-    def normalized_port(uri)
-      uri.port || (uri.scheme == "https" ? 443 : 80)
-    end
-
-    def normalized_request_port
-      @request.port
+      reason = IngestRequest.new(@request).rejection
+      rejected(reason) if reason
     end
 
     def event_id

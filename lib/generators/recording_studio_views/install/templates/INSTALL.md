@@ -29,6 +29,7 @@ Installing this gem does not start tracking.
 9. Implement `current_recording` (or configure recording_resolver once).
 10. Schedule Logs daily aggregation, reconciliation, retention, and `RecordingStudioViews::ReceiptCleanupJob`.
     Receipts expire after 24 hours. Raw retention defaults to 90 UTC days, overridable on Logs (`:indefinite` is permanent).
+    Accepted collector posts enqueue `RecordingStudioViews::WriteViewJob` on the `default` queue. Sidekiq must process `default`.
 11. Keep `recording_studio_recordable(...)` on every configured recordable.
 12. If the host mounts Recording Studio Admin, enable `section :views` on the admin root. Views registers the section only when Admin is loaded. It does not add a second admin.
 
