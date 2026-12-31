@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-31
+
+### Changed
+- Development and dummy GitHub pins: core `v7.8.0` → `v7.17.0` (`~> 7.8`), FlatPack `v0.2.0` → `v0.5.42` (`~> 0.5`), Logs `v0.9.0` → `v0.10.0` (`~> 0.10`), Metrics `v0.10.0` → `v0.12.0` (`~> 0.12`). Dummy also pins Accessible `v0.58.0` → `v0.71.0` (`~> 0.71`), Admin `v2.19.1` → `v2.34.1` (`~> 2.34`), Trashable `v1.3.0` → `v1.4.0` (`~> 1.3`), Root Switchable `v0.17.0` → `v0.23.0` (`~> 0.23`), and Cache `v0.8.0` → `v0.11.0` (`~> 0.11`). Dummy adds Orderable `v0.13.0` (`~> 0.13`) because Admin 2.34 requires it. Gemspec ranges are unchanged. These pins are development and test dependencies. Runtime dependencies of this gem are unchanged.
+- Security: lockfile-only dependency updates (root: action_text-trix 2.1.19 → 2.1.21, crass 1.0.8 → 1.0.10, nokogiri 1.19.7 → 1.20.0, puma 8.1.3 → 8.2.1, rdoc 8.1.0 → 8.2.0, simplecov 1.3.2 → 1.3.3; dummy: action_text-trix 2.1.19 → 2.1.21, bootsnap 1.26.0 → 1.27.1, crass 1.0.8 → 1.0.10, kamal 2.12.0 → 2.13.0, nokogiri 1.19.7 → 1.20.0, puma 8.1.3 → 8.2.1, rdoc 8.1.0 → 8.2.0).
+
+### Upgrade notes
+- See [UPGRADING.md](UPGRADING.md). Hosts that mount Admin 2.34 need Orderable `>= 0.12.4`, `< 1.0`. Hosts that take FlatPack 0.5 rebuild Tailwind after the pin change. This release has no Views migration.
+
 ## [0.17.0] - 2026-12-08
 
 ### Changed

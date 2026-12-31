@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.18.0
+
+Development and dummy GitHub pins: core `v7.17.0` (`~> 7.8`), FlatPack `v0.5.42` (`~> 0.5`), Logs `v0.10.0` (`~> 0.10`), Metrics `v0.12.0` (`~> 0.12`). Dummy also pins Accessible `v0.71.0` (`~> 0.71`), Admin `v2.34.1` (`~> 2.34`), Trashable `v1.4.0` (`~> 1.3`), Root Switchable `v0.23.0` (`~> 0.23`), Cache `v0.11.0` (`~> 0.11`), and Orderable `v0.13.0` (`~> 0.13`). Gemspec floors are unchanged. This release has no Views migration.
+
+Hosts that mount Admin 2.34 need `recording_studio_orderable` `>= 0.12.4`, `< 1.0`. Hosts that take FlatPack 0.5 rebuild Tailwind after the pin change. Host apps MUST run the Recording Studio 7.4, 7.5 and 7.7 migrations if they have not. Those migrations are intentionally not copied into the dummy app.
+
 ## 0.17.0
 
 `POST /recording_studio_views/views` validates the beacon and returns 204. It does not insert the view. `RecordingStudioViews::WriteViewJob` calls `WriteView` on Active Job queue `default`.

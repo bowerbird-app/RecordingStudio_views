@@ -4,7 +4,7 @@ require "test_helper"
 
 class RecordingStudioViewsTest < Minitest::Test
   def test_version_matches_release
-    assert_equal "0.17.0", ::RecordingStudioViews::VERSION
+    assert_equal "0.18.0", ::RecordingStudioViews::VERSION
   end
 
   def test_engine_exists
@@ -53,11 +53,15 @@ class RecordingStudioViewsTest < Minitest::Test
   def test_dummy_gemfile_pins_core_7_github_tags
     gemfile = File.read(File.expand_path("dummy/Gemfile", __dir__))
     root_gemfile = File.read(File.expand_path("../Gemfile", __dir__))
-    assert_includes gemfile, gem_pin("recording_studio", "~> 7.8", "RecordingStudio", "v7.8.0")
-    assert_includes root_gemfile, gem_pin("flat_pack", "~> 0.2", "flatpack", "v0.2.0")
-    assert_includes root_gemfile, gem_pin("recording_studio", "~> 7.8", "RecordingStudio", "v7.8.0")
+    assert_includes gemfile, gem_pin("recording_studio", "~> 7.8", "RecordingStudio", "v7.17.0")
+    assert_includes root_gemfile, gem_pin("flat_pack", "~> 0.5", "flatpack", "v0.5.42")
+    assert_includes root_gemfile, gem_pin("recording_studio", "~> 7.8", "RecordingStudio", "v7.17.0")
+    refute_includes gemfile, 'tag: "v7.8.0"'
+    refute_includes root_gemfile, 'tag: "v7.8.0"'
     refute_includes gemfile, 'tag: "v7.7.0"'
     refute_includes root_gemfile, 'tag: "v7.7.0"'
+    refute_includes gemfile, 'tag: "v0.2.0"'
+    refute_includes root_gemfile, 'tag: "v0.2.0"'
     refute_includes gemfile, 'tag: "v0.1.377"'
     refute_includes root_gemfile, 'tag: "v0.1.377"'
     refute_includes gemfile, 'tag: "v7.3.0"'
@@ -66,12 +70,14 @@ class RecordingStudioViewsTest < Minitest::Test
     refute_includes root_gemfile, 'tag: "v7.0.0"'
     refute_includes gemfile, 'tag: "v0.1.356"'
     refute_includes root_gemfile, 'tag: "v0.1.356"'
-    assert_includes gemfile, gem_pin("recording_studio_logs", "~> 0.9", "RecordingStudio_logs", "v0.9.0")
-    assert_includes root_gemfile, gem_pin("recording_studio_logs", "~> 0.9", "RecordingStudio_logs", "v0.9.0")
+    assert_includes gemfile, gem_pin("recording_studio_logs", "~> 0.10", "RecordingStudio_logs", "v0.10.0")
+    assert_includes root_gemfile, gem_pin("recording_studio_logs", "~> 0.10", "RecordingStudio_logs", "v0.10.0")
+    refute_includes gemfile, 'tag: "v0.9.0"'
+    refute_includes root_gemfile, 'tag: "v0.9.0"'
     refute_includes gemfile, 'tag: "v0.8.1"'
     refute_includes root_gemfile, 'tag: "v0.8.1"'
     refute_includes root_gemfile, 'tag: "v0.8.0"'
-    metrics = gem_pin("recording_studio_metrics", "~> 0.10", "RecordingStudio_metrics", "v0.10.0")
+    metrics = gem_pin("recording_studio_metrics", "~> 0.12", "RecordingStudio_metrics", "v0.12.0")
     assert_includes gemfile, metrics
     assert_includes root_gemfile, metrics
     refute_includes gemfile, 'tag: "v0.9.1"'
@@ -94,11 +100,13 @@ class RecordingStudioViewsTest < Minitest::Test
     refute_includes gemfile, 'tag: "v4.5.0"'
     refute_includes gemfile, 'tag: "v0.6.1"'
     refute_includes root_gemfile, 'tag: "v0.6.1"'
-    assert_includes gemfile, gem_pin("recording_studio_accessible", "~> 0.58", "RecordingStudio_accessible", "v0.58.0")
+    assert_includes gemfile, gem_pin("recording_studio_accessible", "~> 0.71", "RecordingStudio_accessible", "v0.71.0")
+    refute_includes gemfile, 'tag: "v0.58.0"'
     refute_includes gemfile, 'tag: "v0.48.0"'
     refute_includes gemfile, 'tag: "v0.45.1"'
-    admin = gem_pin("recording_studio_admin", "~> 2.19", "RecordingStudio_admin", "v2.19.1")
+    admin = gem_pin("recording_studio_admin", "~> 2.34", "RecordingStudio_admin", "v2.34.1")
     assert_includes gemfile, admin
+    refute_includes gemfile, 'tag: "v2.19.1"'
     refute_includes gemfile, 'tag: "v2.19.0"'
     refute_includes gemfile, 'tag: "v2.18.0"'
     refute_includes gemfile, 'tag: "v0.43.1"'
@@ -108,8 +116,10 @@ class RecordingStudioViewsTest < Minitest::Test
     routes = File.read(File.expand_path("dummy/config/routes.rb", __dir__))
     assert_includes routes, "recording_studio_admin_for :admin, at: \"/admin\", root_section: :views"
     assert_includes routes, 'mount RecordingStudioAccessible::Engine, at: "/admin/access"'
-    trashable = gem_pin("recording_studio_trashable", "~> 1.3", "RecordingStudio_trashable", "v1.3.0")
+    assert_includes gemfile, gem_pin("recording_studio_orderable", "~> 0.13", "RecordingStudio_orderable", "v0.13.0")
+    trashable = gem_pin("recording_studio_trashable", "~> 1.3", "RecordingStudio_trashable", "v1.4.0")
     assert_includes gemfile, "#{trashable}, require: false"
+    refute_includes gemfile, 'tag: "v1.3.0", require: false'
     refute_includes gemfile, 'tag: "v1.0.2", require: false'
     refute_includes gemfile, 'tag: "v1.0.0", require: false'
     refute_includes gemfile, 'tag: "v0.17.0", require: false'
@@ -118,20 +128,22 @@ class RecordingStudioViewsTest < Minitest::Test
     refute_includes gemfile, 'tag: "v0.11.0", require: false'
     refute_includes gemfile, 'tag: "v0.10.1"'
     root_switchable = gem_pin(
-      "recording_studio_root_switchable", "~> 0.17", "RecordingStudio_root_switchable", "v0.17.0"
+      "recording_studio_root_switchable", "~> 0.23", "RecordingStudio_root_switchable", "v0.23.0"
     )
     assert_includes gemfile, root_switchable
+    refute_includes gemfile, 'tag: "v0.17.0"'
     refute_includes gemfile, 'tag: "v0.16.0"'
     refute_includes gemfile, 'tag: "v0.15.1"'
     refute_includes gemfile, 'tag: "v0.15.0"'
     refute_includes gemfile, 'tag: "v0.11.7"'
     refute_includes gemfile, 'tag: "v0.9.7"'
-    assert_includes gemfile, gem_pin("recording_studio_cache", "~> 0.8", "RecordingStudio_cache", "v0.8.0")
+    assert_includes gemfile, gem_pin("recording_studio_cache", "~> 0.11", "RecordingStudio_cache", "v0.11.0")
+    refute_includes gemfile, 'tag: "v0.8.0"'
     refute_includes gemfile, 'tag: "v0.7.0"'
     refute_includes gemfile, 'tag: "v0.6.3"'
     refute_includes gemfile, 'tag: "v0.5.0"'
     refute_includes gemfile, 'tag: "v0.5.1"'
-    assert_includes gemfile, gem_pin("flat_pack", "~> 0.2", "flatpack", "v0.2.0")
+    assert_includes gemfile, gem_pin("flat_pack", "~> 0.5", "flatpack", "v0.5.42")
     refute_includes gemfile, 'tag: "v0.1.254"'
     refute_includes gemfile, 'tag: "v0.1.196"'
     refute_includes gemfile, "recording_studio/v3.0.0"
@@ -315,7 +327,8 @@ class RecordingStudioViewsTest < Minitest::Test
     assert_includes readme, "RecordingStudio"
     assert_includes readme, ">= 7.0"
     assert_includes readme, "< 8.0"
-    assert_includes readme, "dummy GitHub tag `v7.8.0`"
+    assert_includes readme, "dummy GitHub tag `v7.17.0`"
+    refute_includes readme, "dummy GitHub tag `v7.8.0`"
     refute_includes readme, "dummy GitHub tag `v7.7.0`"
     refute_includes readme, "dummy GitHub tag `v7.3.0`"
     refute_includes readme, "dummy GitHub tag `v7.0.0`"
@@ -325,44 +338,52 @@ class RecordingStudioViewsTest < Minitest::Test
     refute_includes readme, "~> 4.2"
     refute_includes readme, "dummy GitHub tag `v4.6.0`"
     refute_includes readme, "dummy GitHub tag `v4.5.0`"
-    assert_includes readme, "dummy GitHub tag `v0.2.0`"
+    assert_includes readme, "dummy GitHub tag `v0.5.42`"
+    refute_includes readme, "dummy GitHub tag `v0.2.0`"
     refute_includes readme, "dummy GitHub tag `v0.1.377`"
     refute_includes readme, "dummy GitHub tag `v0.1.356`"
     refute_includes readme, "dummy GitHub tag `v0.1.341`"
     refute_includes readme, "dummy GitHub tag `v0.1.254`"
     refute_includes readme, "dummy GitHub tag `v0.1.196`"
-    assert_includes readme, "dummy GitHub tag `v0.58.0`"
+    assert_includes readme, "dummy GitHub tag `v0.71.0`"
+    refute_includes readme, "dummy GitHub tag `v0.58.0`"
     refute_includes readme, "dummy GitHub tag `v0.48.0`"
     refute_includes readme, "dummy GitHub tag `v0.45.1`"
     refute_includes readme, "dummy GitHub tag `v0.43.1`"
     refute_includes readme, "dummy GitHub tag `v0.32.0`"
     refute_includes readme, "dummy GitHub tag `v0.24.2`"
     refute_includes readme, "dummy GitHub tag `v0.18.0`"
-    assert_includes readme, "dummy GitHub tag `v1.3.0`"
+    assert_includes readme, "dummy GitHub tag `v1.4.0`"
+    refute_includes readme, "dummy GitHub tag `v1.3.0`"
     refute_includes readme, "dummy GitHub tag `v1.0.2`"
     refute_includes readme, "dummy GitHub tag `v1.0.0`"
     refute_includes readme, "dummy GitHub tag `v0.14.0`"
     refute_includes readme, "dummy GitHub tag `v0.12.3`"
-    assert_includes readme, "dummy GitHub tag `v0.17.0`"
+    assert_includes readme, "dummy GitHub tag `v0.23.0`"
+    refute_includes readme, "dummy GitHub tag `v0.17.0`"
     refute_includes readme, "dummy GitHub tag `v0.16.0`"
     refute_includes readme, "dummy GitHub tag `v0.15.1`"
     refute_includes readme, "dummy GitHub tag `v0.15.0`"
     refute_includes readme, "dummy GitHub tag `v0.11.7`"
-    assert_includes readme, "dummy GitHub tag `v0.10.0`"
+    assert_includes readme, "dummy GitHub tag `v0.12.0`"
     refute_includes readme, "dummy GitHub tag `v0.10.1`"
     refute_includes readme, "dummy GitHub tag `v0.9.7`"
     assert_includes readme, ">= 0.8.0"
     refute_includes readme, "dummy GitHub tag `v0.8.2`"
     refute_includes readme, "dummy GitHub tag `v0.8.1`"
-    assert_includes readme, "dummy GitHub tag `v0.8.0`"
+    assert_includes readme, "dummy GitHub tag `v0.11.0`"
+    refute_includes readme, "dummy GitHub tag `v0.8.0`"
     refute_includes readme, "dummy GitHub tag `v0.9.2`"
     refute_includes readme, "dummy GitHub tag `v0.9.1`"
-    assert_includes readme, "dummy GitHub tag `v0.9.0`"
+    assert_includes readme, "dummy GitHub tag `v0.10.0`"
+    refute_includes readme, "dummy GitHub tag `v0.9.0`"
     refute_includes readme, "dummy GitHub tag `v0.7.4`"
     refute_includes readme, "dummy GitHub tag `v0.7.3`"
     refute_includes readme, "dummy GitHub tag `v0.6.1`"
-    assert_includes readme, "dummy GitHub tag `v2.19.1`"
+    assert_includes readme, "dummy GitHub tag `v2.34.1`"
+    refute_includes readme, "dummy GitHub tag `v2.19.1`"
     refute_includes readme, "dummy GitHub tag `v2.19.0`"
+    assert_includes readme, "dummy GitHub tag `v0.13.0`"
     refute_includes readme, "dummy GitHub tag `v2.18.0`"
     refute_includes readme, "dummy GitHub tag `v2.16.0`"
     refute_includes readme, "dummy GitHub tag `v2.13.0`"
